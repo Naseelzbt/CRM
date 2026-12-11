@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quartz CRM – Enquiry to Order</title>
+<meta name="claude:search" content="A CRM prototype for a quartz slab manufacturer. Sales teams register enquiries with sample or NPD requests, raise and authorise proforma invoices, download PI PDFs, confirm sales orders, chat in groups with PI and order cards, and manage tasks. Role views for sales, sales head, coordinator, accounts, management, warehouse and distributors.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f2f3f0;--sf:#fff;--tx:#1c2326;--mu:#66726f;--bd:#d9dcd6;--ac:#1f6f6b;--acx:#fff;--vn:#b8892e;--ok:#2e7d4f;--er:#b23a3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14191b;--sf:#1c2326;--tx:#e8ebe8;--mu:#93a09c;--bd:#2f3a3d;--ac:#4fb3ad;--acx:#0e1a19;--vn:#d9aa4c;--ok:#5cc184;--er:#e07a7a}}
+:root[data-theme="dark"]{--bg:#14191b;--sf:#1c2326;--tx:#e8ebe8;--mu:#93a09c;--bd:#2f3a3d;--ac:#4fb3ad;--acx:#0e1a19;--vn:#d9aa4c;--ok:#5cc184;--er:#e07a7a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "Instrument Sans",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:3px solid var(--vn);background:var(--sf)}
+h1{font-size:18px;margin:0;font-weight:700}h1 small{display:block;font-weight:400;color:var(--mu);font-size:12px}
+select,input,textarea,button{font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--bd);border-radius:6px;padding:7px 9px}
+button{cursor:pointer}button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}button:disabled{opacity:.45;cursor:not-allowed}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 18px;border-bottom:1px solid var(--bd);background:var(--sf)}
+nav button{border:0;background:none;white-space:nowrap;color:var(--mu)}nav button.on{background:var(--ac);color:var(--acx);font-weight:600}
+main{padding:18px;max-width:1200px;margin:0 auto}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.c{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:12px}
+.k{font-size:26px;font-weight:700}.mu{color:var(--mu)}h2{font-size:16px;margin:0 0 10px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mu);font-weight:500}
+.pipe{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px}.col{min-width:180px;flex:1}.col h3{font-size:12px;margin:0 0 6px;color:var(--mu);font-weight:600}
+.card{display:block;background:var(--sf);border:1px solid var(--bd);border-left:4px solid var(--vn);margin-bottom:8px;width:100%;text-align:left}.card.sel{outline:2px solid var(--ac)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd);color:var(--mu)}.tag.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.bar{height:10px;background:var(--ac);border-radius:3px}
+form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}form label{display:grid;gap:3px;color:var(--mu);font-size:12px}form .w{grid-column:1/-1}
+.dc{background:var(--sf);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:6px;padding:9px 11px;font-size:13px;margin-bottom:8px}.dc b{color:var(--ac)}
+.ok{color:var(--ok)}.er{color:var(--er)}.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:280px}
+.chat{display:grid;grid-template-columns:230px 1fr;gap:12px}@media(max-width:700px){.chat{grid-template-columns:1fr}}
+.msgs{max-height:360px;overflow:auto;margin-bottom:10px}.mini{border:1px solid var(--bd);border-radius:6px;padding:6px 9px;margin-top:6px;background:var(--bg)}
+.chk{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0;color:var(--tx)!important;flex-direction:row}
+.pi{border:1px dashed var(--vn);border-radius:6px;padding:10px;margin:10px 0}
+</style></head><body>
+<header><h1>Quartz CRM<small>Enquiry → PI → SO → Order confirmed</small></h1>
+<label class="mu">View as <select id="role"></select></label></header>
+<nav id="nav"></nav><main id="m"></main>
+<script>
+const ST=['New enquiry','Qualified','PI requested','PI authorised','Payment confirmed','SO requested','Order confirmed'];
+const BTN=['Qualify (stock checked)','Submit PI request','Authorise PI','Confirm payment (BUSY)','Submit SO request','Confirm SO'];
+const ACT=[['sales','head','dist'],['sales','head','dist'],['acc','head'],['acc','head'],['sales','head'],['acc','coord','head']];
+const NT=['Sales desk','Accounts and Sales head','Sales person','Accounts','Accounts','Sales person'];
+const SV=['sales','head','dist'];
+const R={sales:'Sales person (Rohan)',head:'Sales head',coord:'Sales coordinator',acc:'Accounts',mgmt:'Management',wh:'Warehouse',dist:'Distributor (Marble Mart)'};
+const ME={sales:'Rohan',head:'Sales head',coord:'Coordinator',acc:'Accounts',mgmt:'Management',wh:'Warehouse',dist:'Marble Mart'};
+const MEM=Object.values(ME).concat(['Meera','Kabir']);
+const ALL='sales head coord acc mgmt wh dist';
+const TABS=[['dash','Dashboard',ALL],['pipe','Pipeline',ALL],['new','New enquiry','sales head coord dist'],['tasks','Tasks',ALL],['chat','Chat',ALL],['stock','Stock','sales head coord acc wh dist'],['smp','Samples & NPD','sales head coord wh mgmt'],['team','Field team (GPS)','head mgmt'],['exp','Expenses','sales head acc mgmt'],['cmp','Complaints','sales head coord mgmt dist'],['dst','Distributors','head coord mgmt'],['port','Sales portal','sales head dist'],['note','Notices',ALL],['int','Integrations','head coord mgmt']];
+let role='sales',tab='dash',sel=null,msg='',bad=0,gid=1,gc=2,cq=1003,mem=0,DL=null;
+const today=new Date().toISOString().slice(0,10);
+const D={
+ enq:[
+ {id:1001,cust:'Aaryan Interiors',city:'Noida',src:'Website',prod:'Calacatta Gold 18mm',sqft:1200,st:0,own:'Rohan',dist:'',val:0,sample:'Sample kit',snote:'2 finishes, polished and matte'},
+ {id:1002,cust:'Kapoor Residence',city:'Gurugram',src:'Instagram',prod:'Carrara White 20mm',sqft:650,st:1,own:'Rohan',dist:'',val:0,sample:'None',snote:''},
+ {id:1003,cust:'Urban Spaces',city:'Delhi',src:'Salespro',prod:'Statuario Venato 18mm',sqft:2400,st:2,own:'Meera',dist:'',val:9.4,sample:'None',snote:'',gst:'07AABCU9603R1ZX',rate:392},
+ {id:1004,cust:'Marble Mart',city:'Jaipur',src:'Distributor',prod:'Pure White 15mm',sqft:5000,st:3,own:'Marble Mart',dist:'Marble Mart',val:11.5,sample:'None',snote:'',gst:'08AAACM1234F1Z5',rate:230,auth:'Accounts'},
+ {id:1005,cust:'Sharma Builders',city:'Lucknow',src:'Referral',prod:'Smoky Quartz Veined',sqft:1800,st:1,own:'Rohan',dist:'',val:0,sample:'NPD',snote:'Custom smoky veining, 20mm'},
+ {id:1006,cust:'Villa Rosa',city:'Gurugram',src:'Facebook',prod:'Calacatta Gold 18mm',sqft:900,st:5,own:'Rohan',dist:'',val:3.3,sample:'None',snote:'',gst:'06AAFCV4421K1Z2',rate:367,auth:'Accounts',ver:1,orc:'Anil Verma',orcpay:'UPI anil@upi'},
+ {id:1007,cust:'Marble Mart',city:'Jaipur',src:'Distributor',prod:'Carrara White 20mm',sqft:3200,st:6,own:'Marble Mart',dist:'Marble Mart',val:7.6,sample:'None',snote:'',gst:'08AAACM1234F1Z5',rate:237,auth:'Accounts',ver:1}],
+ stock:[['Calacatta Gold 18mm',3400,2200],['Carrara White 20mm',5200,1800],['Statuario Venato 18mm',1900,4000],['Pure White 15mm',8100,0],['Grey Onyx 18mm',700,2500]],
+ exp:[{who:'Rohan',cat:'Travel',amt:1850,note:'Client visit Gurugram',s:'Pending'},{who:'Meera',cat:'Sample courier',amt:620,note:'Kit to Delhi',s:'Approved'}],
+ cmp:[{id:'C-21',cust:'Villa Rosa',issue:'Edge chipping on 3 slabs',s:'Open'}],
+ dst:[['Marble Mart','Jaipur','Active','Rajasthan'],['Stone Hub','Pune','Active','Maharashtra'],['Granite World','Indore','Pending KYC','MP']],
+ team:[['Rohan','Gurugram','Visit · 11:42','4 visits'],['Meera','Delhi','Travelling','3 visits'],['Kabir','Lucknow','Visit · 10:15','2 visits']],
+ feed:[['Everyone','Warehouse Delhi: Calacatta Gold 18mm – 2,200 sqft available']],
+ tasks:[{id:1,title:'Call Kapoor Residence for site measurements',ty:'Call',due:today,to:'Rohan',done:false},{id:2,title:'Review pricing with Urban Spaces',ty:'Meeting',due:'2026-12-15',to:'Sales head',done:false},{id:3,title:'Approve Rohan travel expense',ty:'Approval',due:today,to:'Sales head',done:false}],
+ groups:[{id:1,name:'North region sales',m:['Rohan','Meera','Sales head','Coordinator'],msgs:[{w:'Sales head',t:'Please share the Urban Spaces status.',c:null},{w:'Meera',t:'',c:{k:'PI',id:1003}}]},{id:2,name:'Accounts desk',m:['Rohan','Accounts','Coordinator','Sales head'],msgs:[]}]};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id),g=id=>D.enq.find(x=>x.id==id);
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+const ok=m=>{msg=m;bad=0;render()},err=m=>{msg=m;bad=1;render()};
+function post(to,t){D.feed.unshift([to,t])}
+function scope(){return D.enq.filter(e=>role=='sales'?e.own=='Rohan':role=='dist'?e.dist=='Marble Mart':role=='wh'?e.sample!='None':true)}
+function can(e){return e.st<6&&ACT[e.st].includes(role)}
+function pend(){const o=[];scope().forEach(e=>{
+ if(can(e)&&!(e.st==3&&!e.ver))o.push({e,t:BTN[e.st],ty:e.st==2?'Approval':'Action'});
+ if(e.st>=3&&!e.ver&&SV.includes(role))o.push({e,t:'Verify PI and download PDF',ty:'Approval'});
+ if(role=='wh'&&e.sample!='None'&&!e.sdone)o.push({e,t:'Dispatch '+e.sample,ty:'Sample'})});return o}
+function adv(id){const e=g(id);if(!can(e))return;
+ if(e.st==1){const gs=$('gst').value.trim(),r=+$('rate').value;if(!gs||!r){err('Fill the GST number and rate before submitting the PI request.');return}e.gst=gs;e.rate=r;e.val=+(r*e.sqft/1e5).toFixed(1)}
+ if(e.st==3&&!e.ver){err('The sales person must verify the PI first.');return}
+ if(e.st==4){const o=$('orc'),p=$('orcpay');e.orc=o.value.trim();e.orcpay=p.value.trim();if(e.orc&&!e.orcpay){err('ORC needs the referred person\'s payment details.');return}}
+ if(e.st==2)e.auth=ME[role];
+ const L=['Stock checked for '+e.prod,'PI request: '+e.cust+', '+e.sqft+' sqft, '+inr(e.val*1e5||0),'PI-'+e.id+' authorised by '+ME[role]+' for '+e.cust,'Payment confirmed for '+e.cust+' (matched in BUSY)','SO request: '+e.cust+(e.orc?', ORC '+e.orc:''),'SO-'+e.id+' confirmed, dispatch slab info shared'];
+ post(NT[e.st],L[e.st]);e.st++;ok(e.cust+' moved to "'+ST[e.st]+'". '+NT[e.st-1]+' notified.')}
+function ver(id){if(!SV.includes(role))return;g(id).ver=1;post('Accounts','PI-'+id+' verified by sales');ok('PI verified. You can now download the PDF.')}
+function pdf(id){const e=g(id);if(!e.ver)return;
+ if(!DL){err('PDF download works in the claude.ai viewer.');return}
+ if(!window.jspdf){err('The PDF library did not load.');return}
+ const d=new jspdf.jsPDF();d.setFontSize(18);d.text('PROFORMA INVOICE',14,20);d.setFontSize(11);
+ [['PI no','PI-'+e.id],['Date',new Date().toLocaleDateString('en-IN')],['Customer',e.cust],['GST no',e.gst],['Delivery city',e.city],['Product',e.prod],['Quantity',e.sqft+' sqft'],['Rate','INR '+e.rate+' per sqft'],['Amount','INR '+(e.rate*e.sqft).toLocaleString('en-IN')],['Authorised by',e.auth],['Verified by sales',e.own]].forEach((r,i)=>{d.text(r[0],14,40+i*9);d.text(String(r[1]),70,40+i*9)});
+ DL.save({filename:'PI-'+e.id+'.pdf',data:d.output('arraybuffer')}).then(()=>ok('PI PDF saved.')).catch(x=>err(x&&x.code=='declined'?'Download cancelled.':'Could not save the PDF.'))}
+function addEnq(f){const d=Object.fromEntries(new FormData(f));
+ const id=Math.max(...D.enq.map(x=>x.id))+1;
+ D.enq.unshift({id,cust:d.cust,city:d.city,src:d.src,prod:d.prod,sqft:+d.sqft||0,st:0,own:role=='dist'?'Marble Mart':role=='sales'?'Rohan':d.own,dist:role=='dist'?'Marble Mart':'',val:0,sample:d.sample,snote:d.snote});
+ post('Sales desk','New enquiry: '+d.cust+' ('+d.city+') via '+d.src+(d.sample!='None'?' with '+d.sample+' request':''));
+ if(d.sample!='None')post('Warehouse',d.sample+' requested for '+d.cust);
+ sel=id;tab='pipe';ok('Enquiry created'+(d.sample!='None'?' and the warehouse was asked for the '+d.sample.toLowerCase():'')+'.')}
+const stepper=e=>'<p>'+ST.map((s,i)=>`<span class="tag ${i<=e.st?'on':''}">${s}</span>`).join(' ')+'</p>';
+function dash(){const L=scope(),n=L.length,won=L.filter(e=>e.st==6),wip=L.filter(e=>e.st>=2&&e.st<6),p=pend();
+ const sum=a=>a.reduce((t,e)=>t+e.val,0).toFixed(1),mx=Math.max(1,...ST.map((_,i)=>L.filter(e=>e.st==i).length));
+ return `<div class="g"><div class="c"><div class="mu">Open enquiries</div><div class="k">${n-won.length}</div></div><div class="c"><div class="mu">PI / SO in progress</div><div class="k">${wip.length}</div><div class="mu">₹${sum(wip)} lakh</div></div><div class="c"><div class="mu">Orders confirmed</div><div class="k">${won.length}</div><div class="mu">₹${sum(won)} lakh</div></div><div class="c"><div class="mu">Waiting for you</div><div class="k">${p.length}</div></div></div>
+ <div class="row"><div class="c"><h2>Funnel by stage</h2>${ST.map((s,i)=>{const c=L.filter(e=>e.st==i).length;return `<div style="display:grid;grid-template-columns:130px 1fr 24px;gap:8px;align-items:center;margin:5px 0"><span>${s}</span><div class="bar" style="width:${c/mx*100}%;min-width:3px"></div><b>${c}</b></div>`}).join('')}</div>
+ <div class="c"><h2>Waiting for you</h2>${p.slice(0,5).map(x=>`<div class="dc"><b>${esc(x.e.cust)}</b><br>${x.t} · <a href="#" onclick="sel=${x.e.id};tab='pipe';render();return false">Open</a></div>`).join('')||'<span class="mu">Nothing pending.</span>'}</div></div>`}
+function pipe(){const L=scope();let h=msg?`<p class="${bad?'er':'ok'}">${esc(msg)}</p>`:'';
+ h+='<div class="pipe">'+ST.map((s,i)=>`<div class="col"><h3>${s} (${L.filter(e=>e.st==i).length})</h3>${L.filter(e=>e.st==i).map(e=>`<button class="card ${sel==e.id?'sel':''}" onclick="sel=${e.id};msg='';render()"><b>${esc(e.cust)}</b><br><span class="mu">${esc(e.prod)}</span><br>${e.sqft} sqft · ${esc(e.city)}${e.sample!='None'?'<br><span class="tag">'+e.sample+(e.sdone?' sent':' pending')+'</span>':''}</button>`).join('')}</div>`).join('')+'</div>';
+ const e=g(sel);if(!e||!L.includes(e))return h;
+ h+=`<div class="c"><h2>#${e.id} ${esc(e.cust)} <span class="tag">${ST[e.st]}</span></h2><p class="mu">${esc(e.prod)} · ${e.sqft} sqft · ${esc(e.city)} · Source: ${esc(e.src)} · Owner: ${esc(e.own)}</p>
+ ${e.sample!='None'?`<p><b>${e.sample} request:</b> ${esc(e.snote)} <span class="tag">${e.sdone?'Dispatched':'Pending with warehouse'}</span></p>`:''}${stepper(e)}`;
+ if(e.st==1)h+=`<div class="pi"><b>PI request form</b><form onsubmit="return false"><label>Client GST number<input id="gst" value="${esc(e.gst||'')}"></label><label>Agreed rate (₹ per sqft)<input id="rate" type="number" value="${e.rate||''}"></label></form></div>`;
+ if(e.st>=2)h+=`<div class="pi"><b>PI-${e.id}</b> · ${esc(e.cust)} · GST ${esc(e.gst)}<br>${e.sqft} sqft × ₹${e.rate} = <b>${inr(e.sqft*e.rate)}</b><br><span class="mu">${e.st==2?'Awaiting authorisation by Accounts or Sales head':'Authorised by '+esc(e.auth)+(e.ver?' · verified by sales':' · sales verification pending')}</span></div>`;
+ if(e.st==4)h+=`<form onsubmit="return false"><label>ORC (one-time reference commission): referred person<input id="orc" value="${esc(e.orc||'')}" placeholder="Empty if no referral"></label><label>ORC payment details<input id="orcpay" value="${esc(e.orcpay||'')}" placeholder="Bank or UPI"></label></form><br>`;
+ if(e.st<6)h+=`<button class="p" ${can(e)&&!(e.st==3&&!e.ver)?'':'disabled'} onclick="adv(${e.id})">${BTN[e.st]}</button> `;
+ if(e.st>=3){if(!e.ver&&SV.includes(role))h+=`<button class="p" onclick="ver(${e.id})">Verify PI (self check)</button> `;h+=`<button ${e.ver?'':'disabled'} onclick="pdf(${e.id})">Download PI (PDF)</button> `}
+ if(e.st<6&&!can(e))h+=`<span class="mu">Next step: ${ACT[e.st].filter(r=>r!='head').map(r=>R[r].split(' (')[0]).join(' / ')}</span>`;
+ if(e.st==6)h+='<span class="ok">Order confirmed and synced to BUSY.</span>';
+ return h+'</div>'}
+function newf(){const t=role=='head'||role=='coord';return `<div class="c"><h2>Register enquiry</h2><form onsubmit="addEnq(this);return false">
+ <label>Customer / project<input name="cust" required></label><label>City<input name="city" required></label>
+ <label>Source<select name="src"><option>Website</option><option>Instagram</option><option>Facebook</option><option>WhatsApp</option><option>Salespro</option><option>Referral</option><option>Walk-in</option></select></label>
+ <label>Product<select name="prod">${D.stock.map(s=>`<option>${s[0]}</option>`).join('')}</select></label>
+ <label>Quantity (sqft)<input name="sqft" type="number" min="1" required></label>
+ <label>Sample / NPD request<select name="sample"><option>None</option><option>Sample kit</option><option>NPD</option></select></label>
+ <label class="w">Sample or NPD details<input name="snote" placeholder="Finish, size, special design"></label>
+ ${t?'<label>Assign to<select name="own"><option>Rohan</option><option>Meera</option><option>Kabir</option></select></label>':''}
+ <div class="w"><button class="p">Create enquiry</button></div></form></div>`}
+function smp(){const L=scope().filter(e=>e.sample!='None');return `<div class="c tw"><h2>Sample and NPD requests (raised from enquiries)</h2>${msg?`<p class="ok">${esc(msg)}</p>`:''}<table><tr><th>Enquiry</th><th>Customer</th><th>Type</th><th>Details</th><th>Status</th><th></th></tr>${L.map(e=>`<tr><td>#${e.id}</td><td>${esc(e.cust)}</td><td>${e.sample}</td><td>${esc(e.snote)}</td><td>${e.sdone?'Dispatched':'Pending'}</td><td>${role=='wh'&&!e.sdone?`<button onclick="g(${e.id}).sdone=1;post('Sales person','${e.sample} dispatched for '+g(${e.id}).cust);ok('Marked as dispatched.')">Mark dispatched</button>`:''}</td></tr>`).join('')}</table></div>`}
+function tasks(){const p=pend(),mine=D.tasks.filter(t=>role=='head'||role=='mgmt'||t.to==ME[role]);
+ return `<div class="c"><h2>Needs your action</h2>${p.map(x=>`<div class="dc"><b>${x.ty}</b> · ${esc(x.e.cust)} · ${x.t} <a href="#" onclick="sel=${x.e.id};tab='pipe';render();return false">Open</a></div>`).join('')||'<span class="mu">Nothing pending.</span>'}</div>
+ <div class="c"><h2>Add task</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));D.tasks.push({id:Date.now(),title:d.t,ty:d.ty,due:d.due,to:d.to,done:false});render();return false"><label class="w">Task<input name="t" required></label><label>Type<select name="ty"><option>Call</option><option>Meeting</option><option>Approval</option><option>Follow-up</option><option>Visit</option></select></label><label>Due<input name="due" type="date" value="${today}" required></label><label>Assign to<select name="to">${MEM.map(m=>`<option ${m==ME[role]?'selected':''}>${m}</option>`).join('')}</select></label><div class="w"><button class="p">Add</button></div></form></div>
+ <div class="c tw"><h2>${role=='head'||role=='mgmt'?'All tasks':'My tasks'}</h2><table><tr><th></th><th>Task</th><th>Type</th><th>Due</th><th>Assigned</th></tr>${mine.sort((a,b)=>a.done-b.done||a.due.localeCompare(b.due)).map(t=>`<tr style="${t.done?'opacity:.5':''}"><td><input type="checkbox" ${t.done?'checked':''} onchange="D.tasks.find(x=>x.id==${t.id}).done=this.checked;render()"></td><td>${esc(t.title)}</td><td>${t.ty}</td><td class="${!t.done&&t.due<today?'er':''}">${t.due}${!t.done&&t.due<today?' overdue':''}</td><td>${esc(t.to)}</td></tr>`).join('')}</table></div>`}
+function card(c){const e=g(c.id);if(!e)return'';let b;
+ if(c.k=='PI')b=`<b>PI-${e.id}</b> · ${esc(e.cust)}<br>${e.st<2?'Not requested yet':inr(e.sqft*e.rate)+' · '+(e.st==2?'Awaiting authorisation':'Authorised'+(e.ver?', verified':''))}`;
+ else if(c.k=='SO')b=`<b>SO-${e.id}</b> · ${esc(e.cust)}<br>${e.st<5?'Not requested yet':e.st==5?'SO requested, awaiting confirmation':'Order confirmed'}${e.orc?' · ORC '+esc(e.orc):''}`;
+ else b=`<b>${esc(e.cust)}</b> (${esc(e.city)})<br>${esc(e.prod)} · ${e.sqft} sqft · ${ST[e.st]}<br>Owner ${esc(e.own)}${e.val?' · ₹'+e.val+' lakh':''}${e.sample!='None'?' · '+e.sample:''}`;
+ return `<div class="mini">${b} <a href="#" onclick="sel=${e.id};tab='pipe';render();return false">Open</a></div>`}
+function chat(){const mine=D.groups.filter(x=>x.m.includes(ME[role]));if(!mine.find(x=>x.id==gid))gid=mine[0]?mine[0].id:0;const G=mine.find(x=>x.id==gid);
+ let h=`<div class="chat"><div><div class="c"><h2>Groups</h2>${mine.map(x=>`<button class="card ${x.id==gid?'sel':''}" onclick="gid=${x.id};render()">${esc(x.name)}<br><span class="mu">${x.m.length} members</span></button>`).join('')}</div>
+ <div class="c"><h2>New group</h2><form onsubmit="mk(this);return false" style="grid-template-columns:1fr"><label>Name<input name="n" required></label><label>Members<span>${MEM.map(m=>`<label class="chk"><input type="checkbox" name="m" value="${esc(m)}">${esc(m)}</label>`).join('')}</span></label><button class="p">Create</button></form></div></div>`;
+ if(!G)return h+'<div class="c">No group yet.</div></div>';
+ h+=`<div class="c"><h2>${esc(G.name)} <button onclick="mem=!mem;render()">Members</button></h2>${mem?`<p>${MEM.map(m=>`<label class="chk"><input type="checkbox" ${G.m.includes(m)?'checked':''} onchange="tm('${m}')">${esc(m)}</label>`).join('')}</p>`:`<p class="mu">${esc(G.m.join(', '))}</p>`}
+ <div class="msgs">${G.msgs.map(x=>`<div class="dc"><b>${esc(x.w)}</b><br>${esc(x.t)}${x.c?card(x.c):''}</div>`).join('')||'<span class="mu">No messages yet.</span>'}</div>
+ <div class="row" style="gap:8px"><input id="ct" placeholder="Message" onkeydown="if(event.key=='Enter')snd(0)"><select id="cq" style="max-width:260px">${D.enq.map(e=>`<option value="${e.id}" ${e.id==cq?'selected':''}>#${e.id} ${esc(e.cust)}</option>`).join('')}</select></div>
+ <p><button class="p" onclick="snd(0)">Send</button> <span class="mu">Call into chat:</span> <button onclick="snd('PI')">PI</button> <button onclick="snd('SO')">SO</button> <button onclick="snd('SD')">Sales details</button></p></div></div>`;return h}
+function snd(k){const G=D.groups.find(x=>x.id==gid),t=$('ct').value.trim();cq=+$('cq').value;if(!t&&!k)return;G.msgs.push({w:ME[role],t,c:k?{k,id:cq}:null});render()}
+function mk(f){const d=new FormData(f),m=d.getAll('m');if(!m.includes(ME[role]))m.push(ME[role]);D.groups.push({id:gc,name:d.get('n'),m,msgs:[]});gid=gc++;render()}
+function tm(n){const G=D.groups.find(x=>x.id==gid),i=G.m.indexOf(n);if(i<0)G.m.push(n);else if(n!=ME[role])G.m.splice(i,1);render()}
+function stock(){return `<div class="c tw"><h2>Stock by warehouse</h2><table><tr><th>Slab</th><th>Factory (sqft)</th><th>Local WH (sqft)</th><th></th></tr>${D.stock.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td class="${s[2]?'':'er'}">${s[2]}</td><td><button onclick="post('Warehouse','Stock enquiry: ${s[0]} by ${ME[role]}');ok('Stock enquiry sent to the warehouse.')">Ask warehouse</button></td></tr>`).join('')}</table>${msg?`<p class="ok">${esc(msg)}</p>`:''}</div>`}
+function tbl(h,rows){return `<div class="c tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`}
+function exp(){const ap=role=='head';return `<div class="c"><h2>Book expense</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));D.exp.unshift({who:ME[role],cat:d.cat,amt:+d.amt,note:d.note,s:'Pending'});post('Sales head','Expense ₹'+d.amt+' by '+ME[role]);render();return false"><label>Category<select name="cat"><option>Travel</option><option>Sample courier</option><option>Client meeting</option></select></label><label>Amount (₹)<input name="amt" type="number" required></label><label class="w">Note<input name="note"></label><div class="w"><button class="p">Submit for approval</button></div></form></div>`+tbl(['By','Category','₹','Note','Status',''],D.exp.map((e,i)=>[e.who,e.cat,e.amt,esc(e.note),e.s,ap&&e.s=='Pending'?`<button onclick="D.exp[${i}].s='Approved';render()">Approve</button>`:'']))}
+function cmp(){return `<div class="c"><h2>Register complaint</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));D.cmp.unshift({id:'C-'+(22+D.cmp.length),cust:d.cust,issue:d.issue,s:'Open'});post('Sales coordinator','Complaint logged for '+d.cust);render();return false"><label>Customer<input name="cust" required></label><label class="w">Issue<textarea name="issue" required></textarea></label><div class="w"><button class="p">Log complaint</button></div></form></div>`+tbl(['ID','Customer','Issue','Status'],D.cmp.map(c=>[c.id,esc(c.cust),esc(c.issue),c.s]))}
+function note(){return `<div class="c"><h2>Post a notice</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));post('Everyone',d.t);render();return false"><label class="w">Warehouse stock, display slab details or general information<textarea name="t" required></textarea></label><div class="w"><button class="p">Post notice</button></div></form></div>`+D.feed.map(f=>`<div class="dc"><b>To: ${esc(f[0])}</b><br>${esc(f[1])}</div>`).join('')}
+function intg(){return tbl(['System','Role in the CRM','Data flow'],[['Built-in CRM workflow','Forms, chat, tasks, notices, stock enquiry (replaces Discord and Google Forms)','Native'],['Google Sheets','Incentive management','Confirmed orders → sheet'],['Salespro','Lead registering','Leads → Pipeline'],['Lystlok','GPS tracking of visits','Visits → Field team'],['Mail / WhatsApp','Expense booking and approval','Message → Expenses'],['BUSY','Accounting, payments, sales orders','Payment in, SO out'],['Looker Studio','Sales dashboards','Pipeline → reports'],['Tilesview','Subscription visualiser','Linked from Sales portal'],['Website and social','Marketing enquiries','Enquiry → Pipeline with source']])}
+const V={dash,pipe,new:newf,tasks,chat,stock,smp,exp,cmp,note,int:intg,
+ team:()=>tbl(['Sales person','Location','Status','Today'],D.team),dst:()=>tbl(['Distributor','City','Status','Territory'],D.dst),
+ port:()=>`<div class="g"><div class="c"><h2>Price list</h2><p class="mu">Current slab pricing, updated by the coordinator.</p></div><div class="c"><h2>Marketing material</h2><p class="mu">Catalogues, display slab details, brand kits.</p></div><div class="c"><h2>Tilesview</h2><p class="mu">Visualise slabs in rooms (subscription).</p></div></div>`};
+function render(){const t0=TABS.filter(t=>t[2].split(' ').includes(role));if(!t0.find(t=>t[0]==tab))tab=t0[0][0];
+ const np=pend().length;
+ $('nav').innerHTML=t0.map(t=>`<button class="${t[0]==tab?'on':''}" onclick="tab='${t[0]}';msg='';render()">${t[1]}${t[0]=='tasks'&&np?' ('+np+')':''}</button>`).join('');
+ $('m').innerHTML=V[tab]()}
+$('role').innerHTML=Object.entries(R).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('role').onchange=e=>{role=e.target.value;sel=null;msg='';render()};
+try{if(window.claude&&claude.use)claude.use('downloads').then(x=>{DL=x}).catch(()=>{})}catch(x){}
+render();
+</script></body></html>
