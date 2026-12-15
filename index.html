@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quartz CRM – Enquiry to Order</title>
-<meta name="claude:search" content="A CRM prototype for a quartz slab manufacturer. Sales teams register enquiries with sample or NPD requests, raise and authorise proforma invoices, download PI PDFs, confirm sales orders, chat in groups with PI and order cards, and manage tasks. Role views for sales, sales head, coordinator, accounts, management, warehouse and distributors.">
+<meta name="claude:search" content="An intelligent CRM prototype with descriptive, diagnostic, prescriptive and agentic layers. A CRM prototype for a quartz slab manufacturer. Sales teams register enquiries with sample or NPD requests, raise and authorise proforma invoices, download PI PDFs, confirm sales orders, chat in groups with PI and order cards, and manage tasks. Role views for sales, sales head, coordinator, accounts, management, warehouse and distributors.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -32,6 +32,7 @@ form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1f
 .chat{display:grid;grid-template-columns:230px 1fr;gap:12px}@media(max-width:700px){.chat{grid-template-columns:1fr}}
 .msgs{max-height:360px;overflow:auto;margin-bottom:10px}.mini{border:1px solid var(--bd);border-radius:6px;padding:6px 9px;margin-top:6px;background:var(--bg)}
 .chk{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0;color:var(--tx)!important;flex-direction:row}
+.lv{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:12px}.lv>div{background:var(--sf);border:1px solid var(--bd);border-top:3px solid var(--ac);border-radius:6px;padding:8px 10px;font-size:12px}
 .pi{border:1px dashed var(--vn);border-radius:6px;padding:10px;margin:10px 0}
 </style></head><body>
 <header><h1>Quartz CRM<small>Enquiry → PI → SO → Order confirmed</small></h1>
@@ -47,7 +48,7 @@ const R={sales:'Sales person (Rohan)',head:'Sales head',coord:'Sales coordinator
 const ME={sales:'Rohan',head:'Sales head',coord:'Coordinator',acc:'Accounts',mgmt:'Management',wh:'Warehouse',dist:'Marble Mart'};
 const MEM=Object.values(ME).concat(['Meera','Kabir']);
 const ALL='sales head coord acc mgmt wh dist';
-const TABS=[['dash','Dashboard',ALL],['pipe','Pipeline',ALL],['new','New enquiry','sales head coord dist'],['tasks','Tasks',ALL],['chat','Chat',ALL],['stock','Stock','sales head coord acc wh dist'],['smp','Samples & NPD','sales head coord wh mgmt'],['team','Field team (GPS)','head mgmt'],['exp','Expenses','sales head acc mgmt'],['cmp','Complaints','sales head coord mgmt dist'],['dst','Distributors','head coord mgmt'],['port','Sales portal','sales head dist'],['note','Notices',ALL],['int','Integrations','head coord mgmt']];
+const TABS=[['dash','Dashboard',ALL],['ai','Intelligence','sales head coord acc mgmt'],['pipe','Pipeline',ALL],['new','New enquiry','sales head coord dist'],['tasks','Tasks',ALL],['chat','Chat',ALL],['stock','Stock','sales head coord acc wh dist'],['smp','Samples & NPD','sales head coord wh mgmt'],['team','Field team (GPS)','head mgmt'],['exp','Expenses','sales head acc mgmt'],['cmp','Complaints','sales head coord mgmt dist'],['dst','Distributors','head coord mgmt'],['port','Sales portal','sales head dist'],['note','Notices',ALL],['int','Integrations','head coord mgmt']];
 let role='sales',tab='dash',sel=null,msg='',bad=0,gid=1,gc=2,cq=1003,mem=0,DL=null;
 const today=new Date().toISOString().slice(0,10);
 const D={
@@ -67,12 +68,17 @@ const D={
  feed:[['Everyone','Warehouse Delhi: Calacatta Gold 18mm – 2,200 sqft available']],
  tasks:[{id:1,title:'Call Kapoor Residence for site measurements',ty:'Call',due:today,to:'Rohan',done:false},{id:2,title:'Review pricing with Urban Spaces',ty:'Meeting',due:'2026-12-15',to:'Sales head',done:false},{id:3,title:'Approve Rohan travel expense',ty:'Approval',due:today,to:'Sales head',done:false}],
  groups:[{id:1,name:'North region sales',m:['Rohan','Meera','Sales head','Coordinator'],msgs:[{w:'Sales head',t:'Please share the Urban Spaces status.',c:null},{w:'Meera',t:'',c:{k:'PI',id:1003}}]},{id:2,name:'Accounts desk',m:['Rohan','Accounts','Coordinator','Sales head'],msgs:[]}]};
+[[1001,3,4],[1002,2,6],[1003,3,1],[1004,1,0],[1005,5,3],[1006,1,0],[1007,0,0]].forEach(a=>{const e=D.enq.find(x=>x.id==a[0]);e.age=a[1];e.last=a[2]});
+[[1008,'Dream Kitchens','Jaipur','Instagram','Calacatta Gold 18mm',800,'Rohan','price'],[1009,'Oberoi Heights','Mumbai','Website','Pure White 15mm',3000,'Meera','no response'],[1010,'Lotus Homes','Noida','Instagram','Carrara White 20mm',500,'Rohan','price'],[1011,'Tara Infra','Pune','Instagram','Grey Onyx 18mm',1500,'Kabir','price'],[1012,'Sai Designers','Delhi','Referral','Statuario Venato 18mm',900,'Meera','competitor']].forEach(a=>D.enq.push({id:a[0],cust:a[1],city:a[2],src:a[3],prod:a[4],sqft:a[5],st:1,own:a[6],dist:'',val:0,sample:'None',snote:'',lost:a[7],age:0,last:0}));
+D.enq.push({id:1013,cust:'Prime Stones',city:'Jaipur',src:'Website',prod:'Pure White 15mm',sqft:2500,st:1,own:'Kabir',dist:'',val:0,sample:'None',snote:'',age:4,last:5});
+D.ran=[];D.log=[];D.auto=false;
+D.enq.forEach(e=>{const d=new Date();d.setDate(d.getDate()-((e.id*7)%75));e.date=d.toISOString().slice(0,10)});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id),g=id=>D.enq.find(x=>x.id==id);
 const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
 const ok=m=>{msg=m;bad=0;render()},err=m=>{msg=m;bad=1;render()};
 function post(to,t){D.feed.unshift([to,t])}
-function scope(){return D.enq.filter(e=>role=='sales'?e.own=='Rohan':role=='dist'?e.dist=='Marble Mart':role=='wh'?e.sample!='None':true)}
+function scope(a){return D.enq.filter(e=>(a||!e.lost)&&(role=='sales'?e.own=='Rohan':role=='dist'?e.dist=='Marble Mart':role=='wh'?e.sample!='None':true))}
 function can(e){return e.st<6&&ACT[e.st].includes(role)}
 function pend(){const o=[];scope().forEach(e=>{
  if(can(e)&&!(e.st==3&&!e.ver))o.push({e,t:BTN[e.st],ty:e.st==2?'Approval':'Action'});
@@ -94,16 +100,16 @@ function pdf(id){const e=g(id);if(!e.ver)return;
  DL.save({filename:'PI-'+e.id+'.pdf',data:d.output('arraybuffer')}).then(()=>ok('PI PDF saved.')).catch(x=>err(x&&x.code=='declined'?'Download cancelled.':'Could not save the PDF.'))}
 function addEnq(f){const d=Object.fromEntries(new FormData(f));
  const id=Math.max(...D.enq.map(x=>x.id))+1;
- D.enq.unshift({id,cust:d.cust,city:d.city,src:d.src,prod:d.prod,sqft:+d.sqft||0,st:0,own:role=='dist'?'Marble Mart':role=='sales'?'Rohan':d.own,dist:role=='dist'?'Marble Mart':'',val:0,sample:d.sample,snote:d.snote});
+ D.enq.unshift({id,cust:d.cust,city:d.city,src:d.src,prod:d.prod,sqft:+d.sqft||0,st:0,own:role=='dist'?'Marble Mart':role=='sales'?'Rohan':d.own,dist:role=='dist'?'Marble Mart':'',val:0,sample:d.sample,snote:d.snote,date:today,age:0,last:0});
  post('Sales desk','New enquiry: '+d.cust+' ('+d.city+') via '+d.src+(d.sample!='None'?' with '+d.sample+' request':''));
  if(d.sample!='None')post('Warehouse',d.sample+' requested for '+d.cust);
  sel=id;tab='pipe';ok('Enquiry created'+(d.sample!='None'?' and the warehouse was asked for the '+d.sample.toLowerCase():'')+'.')}
 const stepper=e=>'<p>'+ST.map((s,i)=>`<span class="tag ${i<=e.st?'on':''}">${s}</span>`).join(' ')+'</p>';
-function dash(){const L=scope(),n=L.length,won=L.filter(e=>e.st==6),wip=L.filter(e=>e.st>=2&&e.st<6),p=pend();
+function dash(){const L=dscope(),n=L.length,won=L.filter(e=>e.st==6),wip=L.filter(e=>e.st>=2&&e.st<6),p=pend();
  const sum=a=>a.reduce((t,e)=>t+e.val,0).toFixed(1),mx=Math.max(1,...ST.map((_,i)=>L.filter(e=>e.st==i).length));
- return `<div class="g"><div class="c"><div class="mu">Open enquiries</div><div class="k">${n-won.length}</div></div><div class="c"><div class="mu">PI / SO in progress</div><div class="k">${wip.length}</div><div class="mu">₹${sum(wip)} lakh</div></div><div class="c"><div class="mu">Orders confirmed</div><div class="k">${won.length}</div><div class="mu">₹${sum(won)} lakh</div></div><div class="c"><div class="mu">Waiting for you</div><div class="k">${p.length}</div></div></div>
+ return dfbar()+`<div class="g"><div class="c"><div class="mu">Open enquiries</div><div class="k">${n-won.length}</div></div><div class="c"><div class="mu">PI / SO in progress</div><div class="k">${wip.length}</div><div class="mu">₹${sum(wip)} lakh</div></div><div class="c"><div class="mu">Orders confirmed</div><div class="k">${won.length}</div><div class="mu">₹${sum(won)} lakh</div></div><div class="c"><div class="mu">Waiting for you</div><div class="k">${p.length}</div></div></div>
  <div class="row"><div class="c"><h2>Funnel by stage</h2>${ST.map((s,i)=>{const c=L.filter(e=>e.st==i).length;return `<div style="display:grid;grid-template-columns:130px 1fr 24px;gap:8px;align-items:center;margin:5px 0"><span>${s}</span><div class="bar" style="width:${c/mx*100}%;min-width:3px"></div><b>${c}</b></div>`}).join('')}</div>
- <div class="c"><h2>Waiting for you</h2>${p.slice(0,5).map(x=>`<div class="dc"><b>${esc(x.e.cust)}</b><br>${x.t} · <a href="#" onclick="sel=${x.e.id};tab='pipe';render();return false">Open</a></div>`).join('')||'<span class="mu">Nothing pending.</span>'}</div></div>`}
+ <div class="c"><h2>Waiting for you</h2>${p.slice(0,5).map(x=>`<div class="dc"><b>${esc(x.e.cust)}</b><br>${x.t} · <a href="#" onclick="sel=${x.e.id};tab='pipe';render();return false">Open</a></div>`).join('')||'<span class="mu">Nothing pending.</span>'}</div></div>`+perfTbl()}
 function pipe(){const L=scope();let h=msg?`<p class="${bad?'er':'ok'}">${esc(msg)}</p>`:'';
  h+='<div class="pipe">'+ST.map((s,i)=>`<div class="col"><h3>${s} (${L.filter(e=>e.st==i).length})</h3>${L.filter(e=>e.st==i).map(e=>`<button class="card ${sel==e.id?'sel':''}" onclick="sel=${e.id};msg='';render()"><b>${esc(e.cust)}</b><br><span class="mu">${esc(e.prod)}</span><br>${e.sqft} sqft · ${esc(e.city)}${e.sample!='None'?'<br><span class="tag">'+e.sample+(e.sdone?' sent':' pending')+'</span>':''}</button>`).join('')}</div>`).join('')+'</div>';
  const e=g(sel);if(!e||!L.includes(e))return h;
@@ -130,7 +136,7 @@ function smp(){const L=scope().filter(e=>e.sample!='None');return `<div class="c
 function tasks(){const p=pend(),mine=D.tasks.filter(t=>role=='head'||role=='mgmt'||t.to==ME[role]);
  return `<div class="c"><h2>Needs your action</h2>${p.map(x=>`<div class="dc"><b>${x.ty}</b> · ${esc(x.e.cust)} · ${x.t} <a href="#" onclick="sel=${x.e.id};tab='pipe';render();return false">Open</a></div>`).join('')||'<span class="mu">Nothing pending.</span>'}</div>
  <div class="c"><h2>Add task</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));D.tasks.push({id:Date.now(),title:d.t,ty:d.ty,due:d.due,to:d.to,done:false});render();return false"><label class="w">Task<input name="t" required></label><label>Type<select name="ty"><option>Call</option><option>Meeting</option><option>Approval</option><option>Follow-up</option><option>Visit</option></select></label><label>Due<input name="due" type="date" value="${today}" required></label><label>Assign to<select name="to">${MEM.map(m=>`<option ${m==ME[role]?'selected':''}>${m}</option>`).join('')}</select></label><div class="w"><button class="p">Add</button></div></form></div>
- <div class="c tw"><h2>${role=='head'||role=='mgmt'?'All tasks':'My tasks'}</h2><table><tr><th></th><th>Task</th><th>Type</th><th>Due</th><th>Assigned</th></tr>${mine.sort((a,b)=>a.done-b.done||a.due.localeCompare(b.due)).map(t=>`<tr style="${t.done?'opacity:.5':''}"><td><input type="checkbox" ${t.done?'checked':''} onchange="D.tasks.find(x=>x.id==${t.id}).done=this.checked;render()"></td><td>${esc(t.title)}</td><td>${t.ty}</td><td class="${!t.done&&t.due<today?'er':''}">${t.due}${!t.done&&t.due<today?' overdue':''}</td><td>${esc(t.to)}</td></tr>`).join('')}</table></div>`}
+ <div class="c tw"><h2>${role=='head'||role=='mgmt'?'All tasks':'My tasks'}</h2><table><tr><th></th><th>Task</th><th>Type</th><th>Due</th><th>Assigned</th></tr>${mine.sort((a,b)=>a.done-b.done||a.due.localeCompare(b.due)).map(t=>`<tr style="${t.done?'opacity:.5':''}"><td><input type="checkbox" ${t.done?'checked':''} onchange="tdone(${t.id},this.checked)"></td><td>${esc(t.title)}</td><td>${t.ty}</td><td class="${!t.done&&t.due<today?'er':''}">${t.due}${!t.done&&t.due<today?' overdue':''}</td><td>${esc(t.to)}</td></tr>`).join('')}</table></div>`}
 function card(c){const e=g(c.id);if(!e)return'';let b;
  if(c.k=='PI')b=`<b>PI-${e.id}</b> · ${esc(e.cust)}<br>${e.st<2?'Not requested yet':inr(e.sqft*e.rate)+' · '+(e.st==2?'Awaiting authorisation':'Authorised'+(e.ver?', verified':''))}`;
  else if(c.k=='SO')b=`<b>SO-${e.id}</b> · ${esc(e.cust)}<br>${e.st<5?'Not requested yet':e.st==5?'SO requested, awaiting confirmation':'Order confirmed'}${e.orc?' · ORC '+esc(e.orc):''}`;
@@ -153,9 +159,64 @@ function exp(){const ap=role=='head';return `<div class="c"><h2>Book expense</h2
 function cmp(){return `<div class="c"><h2>Register complaint</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));D.cmp.unshift({id:'C-'+(22+D.cmp.length),cust:d.cust,issue:d.issue,s:'Open'});post('Sales coordinator','Complaint logged for '+d.cust);render();return false"><label>Customer<input name="cust" required></label><label class="w">Issue<textarea name="issue" required></textarea></label><div class="w"><button class="p">Log complaint</button></div></form></div>`+tbl(['ID','Customer','Issue','Status'],D.cmp.map(c=>[c.id,esc(c.cust),esc(c.issue),c.s]))}
 function note(){return `<div class="c"><h2>Post a notice</h2><form onsubmit="const d=Object.fromEntries(new FormData(this));post('Everyone',d.t);render();return false"><label class="w">Warehouse stock, display slab details or general information<textarea name="t" required></textarea></label><div class="w"><button class="p">Post notice</button></div></form></div>`+D.feed.map(f=>`<div class="dc"><b>To: ${esc(f[0])}</b><br>${esc(f[1])}</div>`).join('')}
 function intg(){return tbl(['System','Role in the CRM','Data flow'],[['Built-in CRM workflow','Forms, chat, tasks, notices, stock enquiry (replaces Discord and Google Forms)','Native'],['Google Sheets','Incentive management','Confirmed orders → sheet'],['Salespro','Lead registering','Leads → Pipeline'],['Lystlok','GPS tracking of visits','Visits → Field team'],['Mail / WhatsApp','Expense booking and approval','Message → Expenses'],['BUSY','Accounting, payments, sales orders','Payment in, SO out'],['Looker Studio','Sales dashboards','Pipeline → reports'],['Tilesview','Subscription visualiser','Linked from Sales portal'],['Website and social','Marketing enquiries','Enquiry → Pipeline with source']])}
-const V={dash,pipe,new:newf,tasks,chat,stock,smp,exp,cmp,note,int:intg,
+const V={ai,dash,pipe,new:newf,tasks,chat,stock,smp,exp,cmp,note,int:intg,
  team:()=>tbl(['Sales person','Location','Status','Today'],D.team),dst:()=>tbl(['Distributor','City','Status','Territory'],D.dst),
  port:()=>`<div class="g"><div class="c"><h2>Price list</h2><p class="mu">Current slab pricing, updated by the coordinator.</p></div><div class="c"><h2>Marketing material</h2><p class="mu">Catalogues, display slab details, brand kits.</p></div><div class="c"><h2>Tilesview</h2><p class="mu">Visualise slabs in rooms (subscription).</p></div></div>`};
+const uid=()=>Date.now()+Math.floor(Math.random()*1e4);
+const hm=()=>new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+function mt(to,ty,title,ref){D.tasks.push({id:uid(),title,ty,due:today,to,done:false,ref})}
+function score(e){const B=[15,30,55,70,85,92,100],SB={Referral:12,Distributor:10,Salespro:5,'Walk-in':8,Instagram:-8,Facebook:-3};let p=B[e.st],w=[ST[e.st]];
+ const sb=SB[e.src]||0;if(sb){w.push(e.src+(sb>0?' source converts well':' source converts poorly'));p+=sb}
+ if(e.last>=6){p-=20;w.push('no contact for '+e.last+' days')}else if(e.last>=3){p-=10;w.push('no contact for '+e.last+' days')}
+ const s=D.stock.find(x=>x[0]==e.prod);if(s&&s[2]==0&&e.st<3){p-=5;w.push('no local stock')}
+ if(e.sqft>=2000){p+=4;w.push('large order')}
+ return {p:Math.max(5,Math.min(98,p)),w}}
+function grp(key){const m={};scope(1).forEach(e=>{const v=m[e[key]]=m[e[key]]||{n:0,pi:0,lost:{}};v.n++;if(e.st>=2&&!e.lost)v.pi++;if(e.lost)v.lost[e.lost]=(v.lost[e.lost]||0)+1});return m}
+const worst=v=>Object.entries(v.lost).sort((a,b)=>b[1]-a[1])[0];
+function props(){const o=[],add=p=>{if(!D.ran.includes(p.k))o.push(p)};
+ scope().forEach(e=>{if(e.st>=6)return;const i=e.id,c=e.cust;
+  if(e.st==2&&e.age>=2)add({k:'esc:'+i,name:'Stalled PI authorisation',e,risk:'Medium',why:'PI-'+i+' for '+c+' has waited '+e.age+' days for authorisation ('+inr(e.sqft*e.rate)+').',do:'Escalate to the Sales head as an approval task',act:()=>{mt('Sales head','Approval','Authorise PI-'+i+' ('+c+')',i);post('Sales head','Escalation: PI-'+i+' pending '+e.age+' days')}});
+  if(e.st<=1&&e.last>=3)add({k:'idle:'+i,name:'Idle lead',e,risk:'Low',why:c+' has had no contact for '+e.last+' days.',do:'Assign a follow-up call to '+e.own,act:()=>mt(e.own,'Call','Follow up with '+c+' ('+e.prod+')',i)});
+  if(e.sample!='None'&&!e.sdone&&e.age>=3)add({k:'smp:'+i,name:'Sample delay',e,risk:'Low',why:e.sample+' for '+c+' is still pending after '+e.age+' days.',do:'Ask the warehouse to dispatch it today',act:()=>{post('Warehouse','Dispatch '+e.sample+' for '+c+' today');mt('Warehouse','Action','Dispatch '+e.sample+' for '+c,i)}});
+  if(e.st==3&&!e.ver&&e.age>=2)add({k:'ver:'+i,name:'PI not verified',e,risk:'Low',why:'PI-'+i+' was authorised '+e.age+' days ago and is not verified by sales.',do:'Remind '+e.own+' to verify the PI',act:()=>mt(e.own,'Approval','Verify PI-'+i+' for '+c,i)});
+  if(e.st==3&&e.ver&&e.age>=2)add({k:'pay:'+i,name:'Payment chase',e,risk:'Low',why:'PI-'+i+' is verified but payment is '+e.age+' days overdue.',do:'Assign a payment follow-up call to '+e.own,act:()=>mt(e.own,'Call','Chase payment from '+c,i)});
+  const s=D.stock.find(x=>x[0]==e.prod);
+  if(s&&s[2]==0&&s[1]>0&&e.st<=1)add({k:'stk:'+i,name:'Stock-out routing',e,risk:'Medium',why:e.prod+' has no local stock, but the factory holds '+s[1]+' sqft.',do:'Request a factory to local warehouse transfer',act:()=>post('Warehouse','Transfer request: '+e.sqft+' sqft '+e.prod+' from factory for '+c)})});
+ if(['head','coord','acc','mgmt'].includes(role)){const A=scope(1),all=A.filter(e=>e.st>=2&&!e.lost).length/(A.length||1);
+  Object.entries(grp('src')).forEach(([k,v])=>{const t=worst(v);if(v.n>=3&&v.pi/v.n<all*.7&&t)add({k:'fix:'+k,name:'Corrective workflow',risk:'Medium',why:k+' leads: '+v.pi+' of '+v.n+' reached PI, most lost on '+t[0]+'.',do:'Schedule a review meeting and brief the sales group',act:()=>{mt('Sales head','Meeting','Review '+k+' lead qualification and pricing');D.groups[0].msgs.push({w:'CRM agent',t:k+' leads: '+v.pi+' of '+v.n+' reached PI, most lost on '+t[0]+'. Review scheduled.',c:null})}})})}
+ return o}
+const canRun=p=>p.risk=='Low'?['head','coord','sales'].includes(role):role=='head';
+function exec(p,a){p.act();D.ran.push(p.k);D.log.unshift([hm(),a?'Auto policy':ME[role],p.name+': '+p.do])}
+function run(k){const p=props().find(x=>x.k==k);if(p&&canRun(p)){exec(p);ok('Done: '+p.do+'. Check Tasks and Notices.')}}
+function runLow(){const L=props().filter(p=>p.risk=='Low'&&canRun(p));L.forEach(p=>exec(p));ok(L.length+' low-risk actions executed.')}
+function advd(){D.enq.forEach(e=>{if(e.st<6&&!e.lost){e.age+=3;e.last+=3}});let n=0;if(D.auto)props().filter(p=>p.risk=='Low').forEach(p=>{exec(p,1);n++});ok('Three days passed with no action.'+(n?' Auto policy ran '+n+' low-risk actions.':''))}
+function tdone(id,c){const t=D.tasks.find(x=>x.id==id);t.done=c;if(c&&t.ref){const e=g(t.ref);if(e){e.last=0;D.ran=D.ran.filter(k=>!k.endsWith(':'+t.ref));D.log.unshift([hm(),t.to,'Completed "'+t.title+'". Contact reset, lead score recovers.'])}}render()}
+function dxt(key,label){const all=scope(1).filter(e=>e.st>=2&&!e.lost).length/(scope(1).length||1);
+ return `<table><tr><th>${label}</th><th>Enquiries</th><th>Reached PI</th><th>Rate</th><th>Main loss reason</th><th>Finding</th></tr>${Object.entries(grp(key)).map(([k,v])=>{const t=worst(v),low=v.n>=2&&v.pi/v.n<all*.7;return `<tr><td>${esc(k)}</td><td>${v.n}</td><td>${v.pi}</td><td>${Math.round(v.pi/v.n*100)}%</td><td>${t?esc(t[0]):'-'}</td><td class="${low?'er':''}">${low?'Below average':'OK'}</td></tr>`}).join('')}</table>`}
+function ai(){const A=scope(),P=props(),all=scope(1),pi=all.filter(e=>e.st>=2&&!e.lost).length,rate=all.length?Math.round(pi/all.length*100):0,open=A.filter(e=>e.st<6);
+ const ag=open.length?(open.reduce((t,e)=>t+e.age,0)/open.length).toFixed(1):0,idle=open.filter(e=>e.last>=3).length,pv=open.reduce((t,e)=>t+e.val,0).toFixed(1);
+ const S=open.map(e=>({e,...score(e)})).sort((a,b)=>b.p-a.p),lc={};all.filter(e=>e.lost).forEach(e=>lc[e.lost]=(lc[e.lost]||0)+1);
+ const LV=[['L0 Transactional','Enquiries, PI, SO and samples captured'],['L1 Descriptive','KPIs and targets'],['L2 Diagnostic','Why conversion differs'],['L3 Prescriptive','Ranked leads, next best action'],['L4 Agentic','Approved actions executed by the agent']];
+ const nl=P.filter(p=>p.risk=='Low'&&canRun(p)).length;
+ return (msg?`<p class="${bad?'er':'ok'}">${esc(msg)}</p>`:'')+`<div class="lv">${LV.map(l=>`<div><b>${l[0]}</b><br><span class="mu">${l[1]}</span></div>`).join('')}</div>
+ <div class="c"><h2>Try a real scenario</h2><p class="mu">Let three days pass with no action. The agent spots stalled PIs, idle leads, delayed samples and stock-outs, and proposes fixes. Approve them, then complete the created tasks in the Tasks tab and watch the lead scores recover.</p><button class="p" onclick="advd()">Simulate 3 days later</button> ${role=='head'?`<label class="chk"><input type="checkbox" ${D.auto?'checked':''} onchange="D.auto=this.checked;render()">Auto-run low-risk actions</label>`:''}</div>
+ <div class="c"><h2>L1 · Descriptive: how are we doing?</h2><div class="g"><div><div class="mu">Conversion to PI</div><div class="k ${rate<50?'er':''}">${rate}%</div><div class="mu">${rate<50?'Below the 50% target':'On target'}</div></div><div><div class="mu">Open pipeline</div><div class="k">₹${pv} lakh</div></div><div><div class="mu">Average days in stage</div><div class="k">${ag}</div></div><div><div class="mu">Leads idle 3+ days</div><div class="k ${idle?'er':''}">${idle}</div></div></div></div>
+ <div class="c tw"><h2>L2 · Diagnostic: why is conversion low?</h2><p class="mu">Lost enquiries: ${Object.entries(lc).map(([k,v])=>k+' '+v).join(', ')||'none'}</p>${dxt('src','Source')}<br>${dxt('prod','Product')}</div>
+ <div class="c tw"><h2>L3 · Prescriptive: who to work on first</h2><table><tr><th>Enquiry</th><th>Chance</th><th>Why</th><th>Next best action</th></tr>${S.map(s=>{const x=P.find(q=>q.e&&q.e.id==s.e.id);return `<tr><td><a href="#" onclick="sel=${s.e.id};tab='pipe';render();return false">${esc(s.e.cust)}</a><br><span class="mu">${esc(s.e.own)}</span></td><td style="min-width:90px"><b>${s.p}%</b><div class="bar" style="width:${s.p}%"></div></td><td class="mu">${esc(s.w.join(', '))}</td><td>${x?esc(x.do):'Next: '+BTN[s.e.st]}</td></tr>`}).join('')}</table></div>
+ <div class="c tw"><h2>L4 · Agentic: actions waiting for approval</h2><p><button class="p" ${nl?'':'disabled'} onclick="runLow()">Approve all low-risk (${nl})</button> <span class="mu">Low risk: tasks and reminders. Medium risk needs the Sales head.</span></p>
+ <table><tr><th>Use case</th><th>Finding</th><th>Proposed action</th><th>Risk</th><th></th></tr>${P.map(p=>`<tr><td><b>${p.name}</b></td><td>${esc(p.why)}</td><td>${esc(p.do)}</td><td>${p.risk}</td><td>${canRun(p)?`<button onclick="run('${p.k}')">Approve and run</button>`:'<span class="mu">Needs Sales head</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="mu">No actions pending. Simulate 3 days to see the agent work.</td></tr>'}</table></div>
+ <div class="c"><h2>Agent activity log</h2>${D.log.map(l=>`<div class="dc"><b>${l[0]} · ${esc(l[1])}</b><br>${esc(l[2])}</div>`).join('')||'<span class="mu">Nothing executed yet.</span>'}</div>`}
+let DF={f:'',t:''},TM='All',PS='All';
+const TEAMS={'North region':['Rohan','Meera'],'Central region':['Kabir'],'Distributors':['Marble Mart']};
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
+const inDF=e=>(!DF.f||e.date>=DF.f)&&(!DF.t||e.date<=DF.t);
+function dscope(){let L=scope().filter(inDF);if(role=='mgmt'&&TM!='All')L=L.filter(e=>TEAMS[TM].includes(e.own));if(role=='head'&&PS!='All')L=L.filter(e=>e.own==PS);return L}
+function setd(n){DF.f=n?ago(n):'';DF.t=n?today:'';render()}
+function dfbar(){const own=[...new Set(D.enq.map(e=>e.own))],op=(a,v)=>a.map(t=>`<option ${t==v?'selected':''}>${t}</option>`).join('');
+ return `<div class="c" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label class="mu">From<br><input type="date" value="${DF.f}" onchange="DF.f=this.value;render()"></label><label class="mu">To<br><input type="date" value="${DF.t}" onchange="DF.t=this.value;render()"></label><button onclick="setd(7)">7 days</button><button onclick="setd(30)">30 days</button><button onclick="setd(90)">90 days</button><button onclick="setd(0)">All time</button>${role=='mgmt'?`<label class="mu">Sales team<br><select onchange="TM=this.value;render()">${op(['All',...Object.keys(TEAMS)],TM)}</select></label>`:''}${role=='head'?`<label class="mu">Sales person<br><select onchange="PS=this.value;render()">${op(['All',...own],PS)}</select></label>`:''}</div>`}
+function perfTbl(){if(role!='head'&&role!='mgmt')return'';
+ const A=scope(1).filter(inDF),own=[...new Set(D.enq.map(e=>e.own))],h=role=='head',rows=h?own.map(o=>[o,[o]]):Object.entries(TEAMS);
+ return `<div class="c tw"><h2>${h?'Sales person performance':'Team performance'}</h2><table><tr><th>${h?'Sales person':'Team'}</th><th>Enquiries</th><th>Reached PI</th><th>Orders won</th><th>Won value</th><th>PI conversion</th><th>Idle leads</th><th>Avg days in stage</th></tr>${rows.map(([n,o])=>{const L=A.filter(e=>o.includes(e.own)),op=L.filter(e=>e.st<6&&!e.lost),w=L.filter(e=>e.st==6),pi=L.filter(e=>e.st>=2&&!e.lost).length,r=L.length?Math.round(pi/L.length*100):0;return `<tr><td><b>${esc(n)}</b>${h?'':'<br><span class="mu">'+o.join(', ')+'</span>'}</td><td>${L.length}</td><td>${pi}</td><td>${w.length}</td><td>₹${w.reduce((t,e)=>t+e.val,0).toFixed(1)} lakh</td><td class="${r<50?'er':'ok'}">${r}%</td><td>${op.filter(e=>e.last>=3).length}</td><td>${op.length?(op.reduce((t,e)=>t+e.age,0)/op.length).toFixed(1):'-'}</td></tr>`}).join('')}</table></div>`}
 function render(){const t0=TABS.filter(t=>t[2].split(' ').includes(role));if(!t0.find(t=>t[0]==tab))tab=t0[0][0];
  const np=pend().length;
  $('nav').innerHTML=t0.map(t=>`<button class="${t[0]==tab?'on':''}" onclick="tab='${t[0]}';msg='';render()">${t[1]}${t[0]=='tasks'&&np?' ('+np+')':''}</button>`).join('');
